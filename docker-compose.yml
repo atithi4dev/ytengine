@@ -37,18 +37,18 @@ services:
         reservations:
           cpus: '0.25'
 
-  ws:
-    build: ./backend
-    container_name: yt-ws
-    restart: always
-    env_file: ./backend/.env
-    ports:
-      - "4000:8080"
-    depends_on:
-      - redis
-    networks:
-      - ytengine
-    command: node src/sockets/ws.js
+  # ws:
+  #   build: ./backend
+  #   container_name: yt-ws
+  #   restart: always
+  #   env_file: ./backend/.env
+  #   ports:
+  #     - "4000:8080"
+  #   depends_on:
+  #     - redis
+  #   networks:
+  #     - ytengine
+  #   command: node src/sockets/ws.js
 
 networks:
   ytengine:

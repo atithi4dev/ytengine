@@ -25,11 +25,11 @@ export default function WatchHistory() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-slate-800">Watch History</h1>
+      <header className="page-heading"><h1>Watch history</h1></header>
       {history.length === 0 ? (
         <EmptyState title="No watch history" subtitle="Start watching videos to build your history." />
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+        <div className="video-grid">
           {history.map((video) => (
             <VideoCard key={video._id} video={video} />
           ))}

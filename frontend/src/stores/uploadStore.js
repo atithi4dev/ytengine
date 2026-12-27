@@ -1,179 +1,112 @@
 import { create } from "zustand";
 
-const STORAGE_KEY = "uploadStore";
+// Older versions saved uploads before the files reached S3.
+try {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("uploadStore");
+  }
+} catch (error) {
+  console.warn("Could not clear old uploads", error);
+}
 
-// In-memory storage for non-serializable data (like File objects)
-const inMemoryData = new Map();
+const clearThumbnail = (video) => {
+  if (video?.thumbnailDataUrl?.startsWith("blob:")) {
+    URL.revokeObjectURL(video.thumbnailDataUrl);
+  }
+};
 
-// Helper to save to localStorage
-const saveToStorage = (state) => {
-  try {
-    // Only save serializable data (not File objects)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      uploadQueue: state.uploadQueue.map(v => ({
-        videoId: v.videoId,
-        title: v.title,
-        filename: v.filename,
-        status: v.status,
-        createdAt: v.createdAt,
-        thumbnailDataUrl: v.thumbnailDataUrl, // Persisted thumbnail as data URL
-      })),
-      uploadProgress: state.uploadProgress,
+export const useUploadStore = create((set) => ({
+  uploadQueue: [],
+  uploadProgress: {},
+  dismissedVideos: new Set(),
+
+  addToQueue: (videoId, videoData) => {
+    const video = {
+      videoId,
+      title: videoData.title,
+      owner: videoData.owner,
+      status: "uploading",
+      thumbnailDataUrl: URL.createObjectURL(videoData.thumbnail),
+    };
+
+    set((state) => ({
+      uploadQueue: [...state.uploadQueue, video],
     }));
-  } catch (error) {
-    console.error("Failed to save upload state:", error);
-  }
-};
+  },
 
-// Helper to load from localStorage
-const loadFromStorage = () => {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      return JSON.parse(stored);
-    }
-  } catch (error) {
-    console.error("Failed to load upload state:", error);
-  }
-  return { uploadQueue: [], uploadProgress: {} };
-};
+  syncUploadQueue: (userId, videos, requestTime) => {
+    set((state) => {
+      const activeVideoIds = new Set(videos.map((video) => video._id));
+      const uploadProgress = { ...state.uploadProgress };
+      const uploadQueue = [];
 
-export const useUploadStore = create((set) => {
-  const initialState = loadFromStorage();
+      for (const video of state.uploadQueue) {
+        // A new upload can finish while the active uploads request is in flight.
+        const uploading = video.status === "uploading" || video.verifiedAt >= requestTime;
 
-  return {
-    // Queue of videos being uploaded
-    uploadQueue: initialState.uploadQueue,
-    // Map of videoId -> progress (0-100)
-    uploadProgress: initialState.uploadProgress,
-
-    // Add video to upload queue
-    addToQueue: (videoId, videoData) => {
-      set((state) => {
-        console.log(`📦 addToQueue called with videoId: ${videoId}, title: ${videoData.title}`);
-        const exists = state.uploadQueue.some((v) => v.videoId === videoId);
-        if (exists) {
-          console.warn(`⚠️ Video ${videoId} already in queue`);
-          return state;
+        if (video.owner !== userId || uploading || activeVideoIds.has(video.videoId)) {
+          uploadQueue.push(video);
+          continue;
         }
 
-        let thumbnailDataUrl = null;
-
-        // Convert thumbnail File to data URL for persistence
-        if (videoData.thumbnail) {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            thumbnailDataUrl = e.target.result;
-            // Store in state after reader completes
-            useUploadStore.setState((state) => {
-              const updatedQueue = state.uploadQueue.map((v) =>
-                v.videoId === videoId ? { ...v, thumbnailDataUrl } : v
-              );
-              saveToStorage({ ...state, uploadQueue: updatedQueue });
-              return { uploadQueue: updatedQueue };
-            });
-          };
-          reader.readAsDataURL(videoData.thumbnail);
-          console.log(`✅ Started reading thumbnail for ${videoId}`);
-        }
-
-        const videoItem = {
-          videoId,
-          title: videoData.title,
-          filename: videoData.filename,
-          status: "uploading", // uploading, processing, completed, failed
-          createdAt: new Date(),
-          thumbnailDataUrl: null, // Will be updated when reader completes
-        };
-
-        const newState = {
-          uploadQueue: [
-            ...state.uploadQueue,
-            videoItem,
-          ],
-          uploadProgress: {
-            ...state.uploadProgress,
-            [videoId]: 0,
-          },
-        };
-        console.log(`✅ Queue updated. Total items: ${newState.uploadQueue.length}`);
-        saveToStorage(newState);
-        return newState;
-      });
-    },
-
-    // Get in-memory data (like File objects)
-    getInMemoryData: (videoId) => {
-      return inMemoryData.get(videoId);
-    },
-
-    // Update upload progress
-    updateProgress: (videoId, progress) => {
-      set((state) => {
-        const newState = {
-          uploadProgress: {
-            ...state.uploadProgress,
-            [videoId]: Math.min(progress, 100),
-          },
-        };
-        saveToStorage({ ...state, ...newState });
-        return newState;
-      });
-    },
-
-    // Update video status
-    updateStatus: (videoId, status) => {
-      set((state) => {
-        const newState = {
-          uploadQueue: state.uploadQueue.map((v) =>
-            v.videoId === videoId ? { ...v, status } : v
-          ),
-        };
-        saveToStorage({ ...state, ...newState });
-        return newState;
-      });
-    },
-
-    // Remove from queue
-    removeFromQueue: (videoId) => {
-      set((state) => {
-        const newState = {
-          uploadQueue: state.uploadQueue.filter((v) => v.videoId !== videoId),
-          uploadProgress: Object.fromEntries(
-            Object.entries(state.uploadProgress).filter(([id]) => id !== videoId)
-          ),
-        };
-        // Clean up in-memory data
-        inMemoryData.delete(videoId);
-        saveToStorage(newState);
-        return newState;
-      });
-    },
-
-    // Clear completed uploads
-    clearCompleted: () => {
-      set((state) => {
-        const newState = {
-          uploadQueue: state.uploadQueue.filter((v) => v.status !== "completed"),
-        };
-        saveToStorage(newState);
-        return newState;
-      });
-    },
-
-    // Clear all uploads
-    clearAll: () => {
-      set({
-        uploadQueue: [],
-        uploadProgress: {},
-      });
-      // Clear in-memory data
-      inMemoryData.clear();
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-      } catch (error) {
-        console.error("Failed to clear storage:", error);
+        clearThumbnail(video);
+        delete uploadProgress[video.videoId];
       }
-    },
-  };
-});
+
+      const queuedVideoIds = new Set(uploadQueue.map((video) => video.videoId));
+
+      for (const video of videos) {
+        if (queuedVideoIds.has(video._id) || state.dismissedVideos.has(video._id)) {
+          continue;
+        }
+
+        uploadQueue.push({
+          videoId: video._id,
+          title: video.title,
+          owner: userId,
+          thumbnailDataUrl: video.thumbnail,
+          status: video.encodingStatus,
+        });
+      }
+
+      return { uploadQueue, uploadProgress };
+    });
+  },
+
+  markAsQueued: (videoId) => {
+    set((state) => ({
+      uploadQueue: state.uploadQueue.map((video) => {
+        if (video.videoId !== videoId) return video;
+        return { ...video, status: "queued", verifiedAt: Date.now() };
+      }),
+    }));
+  },
+
+  updateProgress: (videoId, progress) => {
+    set((state) => ({
+      uploadProgress: {
+        ...state.uploadProgress,
+        [videoId]: Math.min(progress, 100),
+      },
+    }));
+  },
+
+  removeFromQueue: (videoId, dismiss = true) => {
+    set((state) => {
+      const video = state.uploadQueue.find((video) => video.videoId === videoId);
+      clearThumbnail(video);
+
+      const uploadProgress = { ...state.uploadProgress };
+      delete uploadProgress[videoId];
+
+      const dismissedVideos = new Set(state.dismissedVideos);
+      if (dismiss) dismissedVideos.add(videoId);
+
+      return {
+        uploadQueue: state.uploadQueue.filter((video) => video.videoId !== videoId),
+        uploadProgress,
+        dismissedVideos,
+      };
+    });
+  },
+}));

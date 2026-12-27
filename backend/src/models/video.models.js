@@ -32,6 +32,7 @@ const videoSchema = new Schema(
       type: Schema.Types.ObjectId,
       ref: "User",
     },
+    nextUploadCheck: { type: Date, index: true },
     encodingStatus: {
       type: String,
       enum: [

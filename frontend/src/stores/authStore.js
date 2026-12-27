@@ -15,7 +15,7 @@ export const useAuthStore = create((set) => ({
         isAuthenticated: !!res.data.data,
         loading: false,
       });
-    } catch (err) {
+    } catch {
       set({
         user: null,
         isAuthenticated: false,

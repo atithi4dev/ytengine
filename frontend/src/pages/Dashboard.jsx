@@ -91,11 +91,11 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <h1 className="text-3xl font-bold mb-6 text-slate-800 dark:text-slate-100">Creator Studio</h1>
+    <div className="space-y-6">
+      <header className="page-heading"><h1>Creator studio</h1></header>
 
       {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <StatCard label="Videos" value={stats.totalVideos} />
           <StatCard label="Views" value={stats.totalViews} />
           <StatCard label="Subscribers" value={stats.totalSubscribers} />
@@ -189,9 +189,9 @@ export default function Dashboard() {
 // Stat Card Component
 function StatCard({ label, value }) {
   return (
-    <div className="bg-white/95 border-2 border-red-200 rounded-2xl p-4 shadow-[0_8px_32px_rgba(220,38,38,0.08)] flex flex-col items-center justify-center dark:border-slate-800 dark:bg-black/60 dark:shadow-none">
-      <p className="text-gray-500 text-sm dark:text-slate-400">{label}</p>
-      <p className="text-2xl font-bold dark:text-slate-100">{value}</p>
+    <div className="panel studio-stat">
+      <span>{label}</span>
+      <strong>{value}</strong>
     </div>
   );
 }

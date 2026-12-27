@@ -27,6 +27,8 @@ const envSchema = z.object({
 
     REDIS_HOST: z.string().min(1),
     REDIS_PORT: z.coerce.number().default(6379),
+    
+    CDN_BASE_URL: z.string().min(1),
 
     AWS_REGION: z.string(),
     AWS_ACCESS_KEY_ID: z.string(),

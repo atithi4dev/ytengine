@@ -1,50 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Outlet, useLocation, useSearchParams } from "react-router-dom";
-import Sidebar from "../components/Sidebar";
+import { Outlet, useLocation } from "react-router-dom";
 import Topbar from "../components/Topbar";
 // import ChatPanel from "../components/ChatPanel"; // Chat feature disabled
 
 export default function MainLayout() {
   const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
   const mainRef = useRef(null);
   const touchStartYRef = useRef(0);
   const isPullingRef = useRef(false);
   const [pullDistance, setPullDistance] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  // const isChatOpen = searchParams.get("chat") === "open"; // Chat feature disabled
-  // const isHomeRoute = location.pathname === "/"; // Chat feature disabled
   const pullThreshold = 72;
-
-  // const openChat = () => {
-  //   const next = new URLSearchParams(searchParams);
-  //   next.set("chat", "open");
-  //   setSearchParams(next, { replace: true });
-  // }; // Chat feature disabled
-
-  // const closeChat = () => {
-  //   const next = new URLSearchParams(searchParams);
-  //   next.delete("chat");
-  //   setSearchParams(next, { replace: true });
-  // }; // Chat feature disabled
-
-  // useEffect(() => {
-  //   const onKeyDown = (event) => {
-  //     const isCtrlM = (event.ctrlKey || event.metaKey) && event.key?.toLowerCase() === "m";
-  //     if (!isCtrlM) return;
-  //
-  //     const target = event.target;
-  //     const tagName = target?.tagName?.toLowerCase();
-  //     const isTypingField = tagName === "input" || tagName === "textarea" || target?.isContentEditable;
-  //     if (isTypingField) return;
-  //
-  //     event.preventDefault();
-  //     openChat();
-  //   };
-  //
-  //   window.addEventListener("keydown", onKeyDown);
-  //   return () => window.removeEventListener("keydown", onKeyDown);
-  // }, [searchParams, setSearchParams]); // Chat feature disabled
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -55,7 +21,7 @@ export default function MainLayout() {
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   const isMobileViewport = () => window.innerWidth < 1024;
 
@@ -129,8 +95,8 @@ export default function MainLayout() {
   };
 
   return (
-    <div className="flex h-full min-h-0 overflow-hidden text-slate-900 dark:text-slate-100">
-      <Sidebar />
+    <div className="app-shell">
+      <a href="#main-content" className="skip-link">Skip to content</a>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Topbar />
         <main
@@ -139,31 +105,21 @@ export default function MainLayout() {
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
-          className="min-h-0 flex-1 overflow-y-auto px-3 py-4 pb-24 sm:px-4 lg:px-8 lg:pb-6"
+          id="main-content"
+          className="app-main thin-scrollbar"
         >
           <div
-            className={`pointer-events-none sticky top-0 z-20 -mt-1 mb-2 flex justify-center transition-opacity duration-150 lg:hidden ${(pullDistance > 0 || isRefreshing) ? "opacity-100" : "opacity-0"}`}
+            className={`pointer-events-none sticky top-0 z-20 flex justify-center transition-opacity duration-150 lg:hidden ${(pullDistance > 0 || isRefreshing) ? "opacity-100" : "opacity-0"}`}
             style={{ height: `${pullDistance}px` }}
           >
             <div className="h-8 rounded-full border border-slate-300 bg-white/95 px-3 text-xs font-medium text-slate-600 shadow dark:border-slate-800 dark:bg-black/95 dark:text-slate-200 flex items-center">
               {isRefreshing ? "Refreshing..." : pullDistance >= pullThreshold ? "Release to refresh" : "Pull to refresh"}
             </div>
           </div>
-          <Outlet />
+          <div className="page-container"><Outlet /></div>
         </main>
       </div>
 
-      {/* Chat feature disabled
-      {isChatOpen && !isHomeRoute && (
-        <>
-          <div className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px] lg:hidden" onClick={closeChat} />
-
-          <aside className="fixed right-0 top-16 bottom-16 z-40 w-full max-w-[560px] border-l border-slate-200 bg-white/95 p-3 shadow-2xl dark:border-slate-800 dark:bg-black/95 lg:bottom-0 lg:w-[520px]">
-            <ChatPanel className="h-full min-h-0" onClose={closeChat} />
-          </aside>
-        </>
-      )}
-      */}
     </div>
   );
 }

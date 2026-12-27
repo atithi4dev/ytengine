@@ -1,25 +1,59 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useUploadStore } from "../stores/uploadStore";
-import { subscribeWithRetry, unsubscribeFromVideo } from "../services/websocket";
+import { syncSubscriptions } from "../services/websocket";
+import { useAuthStore } from "../stores/authStore";
+import { getActiveUploads } from "../api/video.api";
 
 export default function UploadQueue() {
-  const { uploadQueue, uploadProgress, clearAll } = useUploadStore();
+  const { user } = useAuthStore();
+  const userId = user?._id;
+  const { uploadQueue, uploadProgress, syncUploadQueue, removeFromQueue } = useUploadStore();
 
-  // Subscribe to videos when they're added to queue or on refresh
+  const userUploads = useMemo(() => {
+    if (!userId) return [];
+    return uploadQueue.filter((video) => video.owner === userId);
+  }, [uploadQueue, userId]);
+
   useEffect(() => {
-    console.log("🔄 UploadQueue effect triggered, uploadQueue:", uploadQueue);
-    
-    uploadQueue.forEach((video) => {
-      console.log(`📍 Processing video in queue: ${video.videoId}, title: ${video.title}`);
-      subscribeWithRetry(video.videoId);
-    });
+    if (!userId) return;
+
+    let isMounted = true;
+    let timer;
+
+    const fetchActiveUploads = async () => {
+      const requestTime = Date.now();
+
+      try {
+        const res = await getActiveUploads();
+        if (isMounted) {
+          syncUploadQueue(userId, res.data.data, requestTime);
+        }
+      } catch (error) {
+        console.error("Error fetching active uploads", error);
+      } finally {
+        if (isMounted) {
+          timer = setTimeout(fetchActiveUploads, 30000);
+        }
+      }
+    };
+
+    fetchActiveUploads();
 
     return () => {
-      uploadQueue.forEach((video) => {
-        unsubscribeFromVideo(video.videoId);
-      });
+      isMounted = false;
+      clearTimeout(timer);
+      syncSubscriptions([]);
     };
-  }, [uploadQueue]);
+  }, [userId, syncUploadQueue]);
+
+  useEffect(() => {
+    const videoIds = userUploads.map((video) => video.videoId);
+    syncSubscriptions(videoIds);
+  }, [userUploads]);
+
+  const clearAll = () => {
+    userUploads.forEach((video) => removeFromQueue(video.videoId));
+  };
 
   return (
     <div className="mt-8 space-y-3">
@@ -27,38 +61,39 @@ export default function UploadQueue() {
         <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
           Upload Progress
         </h3>
-        {uploadQueue.length > 0 && (
+        {userUploads.length > 0 && (
           <button
             onClick={clearAll}
-            className="text-sm px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition"
+            className="secondary-button"
           >
-            Clear All
+            Hide all
           </button>
         )}
       </div>
       
-      {uploadQueue.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-900/50">
+      {userUploads.length === 0 ? (
+        <div className="panel p-6 text-center">
           <p className="text-sm text-slate-500 dark:text-slate-400">
             No uploads in progress. Start uploading to see progress here.
           </p>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {uploadQueue.map((video) => {
+          {userUploads.map((video) => {
             const progress = uploadProgress[video.videoId] || 0;
+            const uploading = video.status === "uploading";
 
             return (
               <div
                 key={video.videoId}
-                className="rounded-lg border border-slate-200 bg-white overflow-hidden dark:border-slate-700 dark:bg-slate-900 shadow-sm hover:shadow-md transition"
+                className="panel overflow-hidden"
               >
                 {/* Thumbnail */}
                 <div className="relative w-full aspect-video bg-slate-200 dark:bg-slate-800 overflow-hidden">
                   {video.thumbnailDataUrl ? (
                     <img
                       src={video.thumbnailDataUrl}
-                      alt={video.title}
+                      alt=""
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -71,9 +106,11 @@ export default function UploadQueue() {
                   )}
                   
                   {/* Progress bar overlay */}
-                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-300 dark:bg-slate-700">
+                  <div role="progressbar" aria-label={`Processing ${video.title}`}
+                    aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploading ? undefined : Math.round(progress)}
+                    className="absolute bottom-0 left-0 right-0 h-1 bg-slate-300 dark:bg-slate-700">
                     <div
-                      className="h-full bg-blue-600 transition-all duration-300"
+                      className="h-full bg-[var(--accent)] transition-all duration-300"
                       style={{ width: `${Math.round(progress)}%` }}
                     />
                   </div>
@@ -90,10 +127,10 @@ export default function UploadQueue() {
                   {/* Progress percentage */}
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Progress
+                      {uploading ? "Uploading files" : "Processing"}
                     </span>
-                    <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                      {Math.round(progress)}%
+                    <span className="text-xs font-semibold text-[var(--accent-ink)]">
+                      {!uploading && `${Math.round(progress)}%`}
                     </span>
                   </div>
                 </div>

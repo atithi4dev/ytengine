@@ -17,12 +17,25 @@ export const AWS_CONFIG = {
 };
 
 const BASE_URL = `https://${AWS_CONFIG.AWS_S3_BUCKET_NAME}.s3.${AWS_CONFIG.AWS_REGION}.amazonaws.com`;
-const toS3Url = (key) => {
-    if (!key) return null;
-    if (key.startsWith("http://") || key.startsWith("https://")) {
+
+const CDN_BASE_URL = env.CDN_BASE_URL.replace(/\/+$/, "");
+
+const toCdnUrl = (key) => {
+    if(!key) return null;
+    if(key.startsWith("http://") || key.startsWith("https://")) {
         return key;
     }
-    return `${BASE_URL}/${key}`;
+
+    return `${CDN_BASE_URL}/${key}`;
+}
+
+const toS3Url = (key) => {
+    if(!key) return null;
+    if(key.startsWith("http://") || key.startsWith("https://")) {
+        return key;
+    }
+
+    return `${CDN_BASE_URL}/${key}`;
 }
 
 const getNestedValue = (obj, path) => {
@@ -56,3 +69,20 @@ export const attachS3Urls = (obj, keys = []) => {
 
     return Array.isArray(obj) ? obj.map(transformOne) : transformOne(obj);
 };
+
+export const attachCdnUrls = (obj, keys = []) =>{
+    const transformOne = (obj) =>{
+        if(!obj) return obj;
+
+        const result = { ...obj };
+        for(const key of keys){
+            const value = getNestedValue(result, key);
+
+            if(value){
+                setNestedValue(result, key, toCdnUrl(value));
+            }
+        }
+        return result
+    }
+    return Array.isArray(obj) ? obj.map(transformOne) : transformOne(obj);
+}

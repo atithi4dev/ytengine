@@ -3,13 +3,14 @@ import { create } from "zustand";
 const getInitialTheme = () => {
   const saved = localStorage.getItem("Youtube-theme");
   if (saved === "light" || saved === "dark") return saved;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+  return "dark";
 };
 
+const initialTheme = getInitialTheme();
+document.documentElement.classList.toggle("dark", initialTheme === "dark");
+
 export const useThemeStore = create((set) => ({
-  theme: getInitialTheme(),
+  theme: initialTheme,
 
   setTheme: (newTheme) => {
     const root = document.documentElement;

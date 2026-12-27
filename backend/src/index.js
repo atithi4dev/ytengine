@@ -1,3 +1,4 @@
+import { startUploadRecovery } from "./services/uploadRecovery.js";
 import {app} from "./app.js";
 import dotenv from "dotenv";
 import logger from "./logger/logger.js";
@@ -13,6 +14,7 @@ const PORT = env.PORT || 3000;
 connectDB()
 .then(() => {
      connectRedis()
+     startUploadRecovery();
      app.listen(PORT, () => {
           logger.info(`Server is running on port ${PORT}`);
      });

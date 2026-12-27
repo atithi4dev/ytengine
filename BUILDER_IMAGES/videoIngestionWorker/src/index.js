@@ -1,3 +1,5 @@
+import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { s3 } from "./config/S3.js";
 import ffmpeg from "fluent-ffmpeg";
 import path from "path";
 import fs from "fs";
@@ -187,6 +189,16 @@ ingestionWorker()
     .catch(async (err) => {
         clearTimeout(watchdog);
 
+        try {
+            await s3.send(new PutObjectCommand({
+                Bucket: VIDEO_BUCKET,
+                Key: `videos/${VIDEO_ID}/encoding-failed.json`,
+                Body: JSON.stringify({ state: "failed" }),
+                ContentType: "application/json",
+            }));
+        } catch (markerError) {
+            console.error("Failed to persist encoding failure", markerError.message);
+        }
         console.error("Ingestion worker failed:");
         console.error(err);
 

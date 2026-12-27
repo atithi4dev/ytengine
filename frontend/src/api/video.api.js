@@ -9,6 +9,7 @@ export const getVideoById = (id) => {
 }
 
 export const uploadVideo = (formData)=>{
+    console.log(formData);
     return api.post("/videos", formData, {
         headers: {"Content-Type": "multipart/form-data"},
     });
@@ -27,6 +28,7 @@ export const getSignedUrls = (videoFilename, thumbnailFilename, title, descripti
 }
 
 export const verifyVideoUpload = (videoId) => {
+    console.log("VERIFYING UPLOAD FOR VIDEO");
     return api.patch(`/videos/upload-complete/${videoId}`);
 }
 
@@ -53,3 +55,4 @@ export const getPrivateVideos = (params) => {
 export const getAdaptiveStream = (videoId) => {
   return api.get(`/videos/stream/${videoId}/adaptive`);
 };
+export const getActiveUploads = () => api.get("/videos/active-uploads");

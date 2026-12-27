@@ -5,7 +5,8 @@ let lastPublishTime = 0;
 export const publish = async (data) => {
     const now = Date.now();
 
-    if (now - lastPublishTime < 3000) {
+    const terminal = data.state === "failed" || data.state === "ready";
+    if (!terminal && now - lastPublishTime < 3000) {
         return;
     }
 

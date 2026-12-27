@@ -1,6 +1,7 @@
 import { redisClient } from "./config/redis.js";
 import { WebSocketServer, WebSocket } from "ws";
 import jwt from "jsonwebtoken";
+import { parse } from "cookie";
 
 const wss = new WebSocketServer({
     port: process.env.WS_PORT,
@@ -103,7 +104,7 @@ const init = async () => {
         try {
 
             // secured route not needed, since its just a progress update ws.
-            const token = req.headers.cookie?.accessToken;
+            const token = parse(req.headers.cookie || "").accessToken;
 
             if (!token) {
                 ws.close(1008, "Unauthorized");

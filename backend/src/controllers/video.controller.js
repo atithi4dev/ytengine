@@ -7,11 +7,11 @@ import User from "../models/user.models.js";
 import { ApiError } from "../utils/api-utils/ApiError.js";
 import { ApiResponse } from "../utils/api-utils/ApiResponse.js";
 import { asyncHandler } from "../utils/api-utils/asyncHandler.js";
-import { videoQueue } from "../Queue/videoProcessor.queue.js";
+import { activeStates, finalizeUpload } from "../services/uploadRecovery.js";
 
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { HeadObjectCommand, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
-import { attachS3Urls, AWS_CONFIG, s3 } from "../config/s3.js";
+import { PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { attachCdnUrls, attachS3Urls, AWS_CONFIG, s3 } from "../config/s3.js";
 
 import fs from "fs";
 import logger from "../logger/logger.js";
@@ -41,7 +41,7 @@ const getAllOwnVideos = asyncHandler(async (req, res) => {
     throw new ApiError(400, `Sort by must be one of ${allowedSortByFields.join(", ")}`);
   }
 
-  let matchStage = {};
+  let matchStage = { encodingStatus: "ready" };
 
   matchStage.owner = new mongoose.Types.ObjectId(req.user._id);
 
@@ -98,7 +98,7 @@ const getAllOwnVideos = asyncHandler(async (req, res) => {
   const aggregate = Video.aggregate(pipeline);
   const result = await Video.aggregatePaginate(aggregate, options);
 
-  if (page > result.totalPages) {
+  if (page > Math.max(1, result.totalPages)) {
     return res
       .status(400)
       .json(new ApiResponse(400, null, "Requested page exceeds total pages."));
@@ -132,6 +132,7 @@ const getAllPublishedVideos = asyncHandler(async (req, res) => {
 
   let matchStage = {
     isPublished: true,
+    encodingStatus: "ready",
   };
   if (userId) {
     matchStage.owner = new mongoose.Types.ObjectId(userId);
@@ -206,7 +207,7 @@ const getAllPublishedVideos = asyncHandler(async (req, res) => {
 
   const aggregate = Video.aggregate(pipeline);
   const result = await Video.aggregatePaginate(aggregate, options);
-  if (page > result.totalPages) {
+  if (page > Math.max(1, result.totalPages)) {
     return res
       .status(400)
       .json(new ApiResponse(400, null, "Requested page exceeds total pages."));
@@ -242,6 +243,7 @@ const getAllPrivateVideos = asyncHandler(async (req, res) => {
 
   let matchStage = {
     isPublished: false,
+    encodingStatus: "ready",
   };
 
   matchStage.owner = new mongoose.Types.ObjectId(userId);
@@ -400,6 +402,7 @@ const videoSignedUrl = asyncHandler(async (req, res) => {
       }
     );
 
+    video.nextUploadCheck = new Date(Date.now() + 60_000);
     video.videoFile = videoKey;
     video.thumbnail = thumbnailKey;
 
@@ -445,71 +448,23 @@ const verifyVideoUpload = asyncHandler(async (req, res) => {
       );
   }
 
-  if (video.encodingStatus !== "pending_upload") {
-    throw new ApiError(400, "Video upload cannot be verified in its current state");
-  }
-  if (!video.videoFile || !video.thumbnail) {
-    throw new ApiError(400, "Video file or thumbnail information is missing in the video document");
+  const updatedVideo = await finalizeUpload(video);
+  if (!updatedVideo) {
+    throw new ApiError(409, "Video or thumbnail upload is incomplete");
   }
 
-  try {
-    const videoS3Res = await s3.send(new HeadObjectCommand({
-      Bucket: AWS_CONFIG.AWS_S3_BUCKET_NAME,
-      Key: video.videoFile,
-    }));
+  return res.status(200).json(new ApiResponse(200, updatedVideo, "Upload verified"));
+});
 
-    const thumbnailS3Res = await s3.send(new HeadObjectCommand({
-      Bucket: AWS_CONFIG.AWS_S3_BUCKET_NAME,
-      Key: video.thumbnail,
-    }));
-
-    if (
-      !videoS3Res.ContentLength || videoS3Res.ContentLength <= 0 ||
-      !thumbnailS3Res.ContentLength || thumbnailS3Res.ContentLength <= 0
-    ) {
-      video.encodingStatus = "failed";
-      await video.save();
-      throw new Error("Empty upload");
-    }
-
-    const baseKey = `videos/${videoId}`;
-
-    video.hls = {
-      masterUrl: `${baseKey}/hls/master.m3u8`,
-      resolutions: {
-        "1080p": { videoUrl: `${baseKey}/1080p.mp4` },
-        "720p": { videoUrl: `${baseKey}/720p.mp4` },
-        "360p": { videoUrl: `${baseKey}/360p.mp4` },
-      }
-    }
-    video.encodingStatus = "queued";
-    await video.save();
-
-    // Queue
-    await videoQueue.add(
-      "video-processing",
-      {
-        videoId: video._id,
-        videoFileKey: video.videoFile,
-      },
-      {
-        attempts: 5,
-        backoff: {
-          type: "exponential",
-          delay: 1000,
-        },
-        removeOnComplete: true,
-        removeOnFail: true,
-      }
-    );
-
-
-    return res.status(200).json(new ApiResponse(200, video, "Video upload verified and queued for encoding"));
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json(new ApiError(500, error.message || "Error verifying video upload"));
-  }
-})
+const activeUploads = asyncHandler(async (req, res) => {
+  const videos = await Video.find({
+    owner: req.user._id,
+    encodingStatus: { $in: activeStates },
+    nextUploadCheck: { $type: "date" },
+    updatedAt: { $gte: new Date(Date.now() - 24 * 60 * 60_000) },
+  }).select("title thumbnail encodingStatus createdAt").lean();
+  res.json(new ApiResponse(200, attachS3Urls(videos, ["thumbnail"]), "Active uploads"));
+});
 
 const getVideoById = asyncHandler(async (req, res) => {
   const { videoId } = req.params;
@@ -776,15 +731,21 @@ const adaptiveStream = asyncHandler(async (req, res) => {
       throw new ApiError(404, "Video metaData not found");
     } else {
 
-      const s3DataKeys = ["masterUrl", "resolutions.1080p.playlistUrl", "resolutions.720p.playlistUrl", "resolutions.360p.playlistUrl"];
-      hls = attachS3Urls(hls, s3DataKeys);
+      const cdnDataKeys = [
+        "masterUrl",
+        "resolutions.1080p.videoUrl",
+        "resolutions.720p.videoUrl",
+        "resolutions.360p.videoUrl"
+      ];
+
+      const hlsWithUrls = attachCdnUrls(hls, cdnDataKeys);
 
       return res
         .status(200)
         .json(
           new ApiResponse(
             200,
-            hls,
+            hlsWithUrls,
             "Hls Video Streaming data successfully fetched"
           )
         );
@@ -799,7 +760,6 @@ const adaptiveStream = asyncHandler(async (req, res) => {
   }
 });
 
-// make it a signed stream url which expires in 1 min, this is to prevent unauthorized access to the video stream url, and also to prevent hotlinking of the video stream url  - CDN APPROACH WILL BE ADDED, afetr other features are implemented, for now this will ensure that only authorized users can access the video stream, and the url will expire after 1 min to prevent misuse.
 const progressiveStream = asyncHandler(async (req, res) => {
   const { videoId } = req.params;
   if (!videoId || !isValidObjectId(videoId)) {
@@ -811,19 +771,24 @@ const progressiveStream = asyncHandler(async (req, res) => {
 
   try {
     const video = await Video.findById(videoId).lean();
+
     if (!video) {
       throw new ApiError(404, "Video not found");
     }
 
-    const videoFile = video.videoFile;
-
-    if (!videoFile) {
-      throw new ApiError(404, "Video File not found");
-    } else {
-      return res
-        .status(200)
-        .json(new ApiResponse(200, videoFile, "Video Fetched SuccessFully"));
+    if (!video.videoFile) {
+      throw new ApiError(404, "Video file not found");
     }
+
+    const videoData = attachCdnUrls(
+      { videoFile: video.videoFile },
+      ["videoFile"]
+    );
+
+    return res
+      .status(200)
+      .json(new ApiResponse(200, videoData.videoFile, "Video Fetched SuccessFully"));
+
   } catch (error) {
     logger.error(error);
     throw new ApiError(500, "Internal server error", error);
@@ -837,6 +802,7 @@ export {
   getVideoById,
   videoSignedUrl,
   verifyVideoUpload,
+  activeUploads,
   togglePublishStatus,
   updateVideo,
   getAllOwnVideos,

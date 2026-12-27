@@ -6,6 +6,7 @@ import {
   getVideoById,
   videoSignedUrl,
   verifyVideoUpload,
+  activeUploads,
   togglePublishStatus,
   updateVideo,
   getAllOwnVideos,
@@ -25,6 +26,7 @@ router
 
 router.route("/private").get(verifyJwt,getAllPrivateVideos);
 
+router.get("/active-uploads", verifyJwt, activeUploads);
 router.post("/upload-urls", verifyJwt, videoSignedUrl);
 router.patch("/upload-complete/:videoId", verifyJwt, verifyVideoUpload);
 

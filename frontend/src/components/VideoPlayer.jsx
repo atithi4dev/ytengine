@@ -364,7 +364,6 @@ const VideoPlayer = ({ video, onTimeUpdate = () => {}, className = "" }) => {
     );
   }
 
-  const source = getVideoSource();
 
   return (
     <div

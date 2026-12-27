@@ -1,14 +1,14 @@
-import { useMemo, useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { FiUploadCloud } from "react-icons/fi";
+import { useMemo, useState, useRef } from "react";
+import { useAuthStore } from "../stores/authStore";
 import { useDropzone } from "react-dropzone";
 import { getSignedUrls, verifyVideoUpload } from "../api";
 import { useUploadStore } from "../stores/uploadStore";
-import { initializeWebSocket } from "../services/websocket";
 import UploadQueue from "../components/UploadQueue";
 
 const Upload = () => {
-  const navigate = useNavigate();
-  const { addToQueue } = useUploadStore();
+  const { user } = useAuthStore();
+  const { addToQueue, markAsQueued, removeFromQueue } = useUploadStore();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [thumbnail, setThumbnail] = useState(null);
@@ -16,19 +16,7 @@ const Upload = () => {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   
-  const abortControllerRef = useRef(null);
   const submissionInProgressRef = useRef(false);
-
-  // Initialize WebSocket on component mount
-  useEffect(() => {
-    // For testing: ensure token exists (set from login or use a test token)
-    if (!localStorage.getItem("accessToken")) {
-      // TODO: Remove this after testing - in production user must login first
-      console.warn("⚠️ No token found. WebSocket will require authentication from login.");
-    }
-    
-    initializeWebSocket();
-  }, []);
 
   const onDropVideo = (acceptedFiles) => {
     if (acceptedFiles?.[0]) setVideoFile(acceptedFiles[0]);
@@ -69,12 +57,8 @@ const Upload = () => {
     setSubmitting(true);
     setError("");
 
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-    
-    abortControllerRef.current = new AbortController();
-    const signal = abortControllerRef.current.signal;
+    let videoId;
+    let filesUploaded = false;
 
     try {
       const signedUrlsResponse = await getSignedUrls(
@@ -86,13 +70,9 @@ const Upload = () => {
         thumbnail.type
       );
       
-      if (signal.aborted) {
-        console.log("Upload cancelled");
-        return;
-      }
-      
-      const { videoUploadUrl, thumbnailUploadUrl, videoId } = signedUrlsResponse?.data?.data;
-      
+      const { videoUploadUrl, thumbnailUploadUrl } = signedUrlsResponse.data.data;
+      videoId = signedUrlsResponse.data.data.videoId;
+
       if (!videoUploadUrl || !thumbnailUploadUrl || !videoId) {
         throw new Error("Failed to get signed URLs");
       }
@@ -101,7 +81,7 @@ const Upload = () => {
       console.log(`✅ Got videoId from backend: ${videoId}`);
       addToQueue(videoId, {
         title,
-        filename: videoFile.name,
+        owner: user?._id,
         thumbnail,
       });
       console.log(`✅ Added to upload queue: ${videoId}`);
@@ -112,7 +92,6 @@ const Upload = () => {
         headers: {
           "Content-Type": videoFile.type,
         },
-        signal,
       });
 
       if (!videoUploadResponse.ok) {
@@ -125,45 +104,38 @@ const Upload = () => {
         headers: {
           "Content-Type": thumbnail.type,
         },
-        signal,
       });
 
       if (!thumbnailUploadResponse.ok) {
         throw new Error("Failed to upload thumbnail to S3");
       }
 
+      filesUploaded = true;
       await verifyVideoUpload(videoId);
+      markAsQueued(videoId);
     } catch (uploadError) {
-      if (!signal.aborted) {
-        setError(uploadError?.response?.data?.message || uploadError.message || "Failed to upload video.");
-        console.error("Upload error:", uploadError);
+      if (videoId) removeFromQueue(videoId, false);
+      if (filesUploaded) {
+        setError("Files uploaded. The server will retry verification automatically.");
+      } else {
+        setError(uploadError?.response?.data?.message || uploadError.message || "Upload failed.");
       }
     } finally {
-      if (!signal.aborted) {
-        submissionInProgressRef.current = false;
-      }
+      submissionInProgressRef.current = false;
       setSubmitting(false);
     }
   };
 
-  useEffect(() => {
-    return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-    };
-  }, []);
-
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Upload Video</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">Publish a new video with thumbnail and metadata.</p>
+      <div className="page-heading">
+        <h1>Upload video</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Choose your video and thumbnail, then add the details viewers will see.</p>
       </div>
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 rounded-2xl border-2 border-red-200 bg-white/95 p-6 shadow-[0_8px_32px_rgba(220,38,38,0.08)] dark:border-slate-800 dark:bg-black/60 dark:shadow-none"
+        className="panel space-y-5 p-6"
       >
         <div className="grid gap-4 md:grid-cols-2">
           <label className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
@@ -172,7 +144,7 @@ const Upload = () => {
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder="Enter video title"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-800 outline-none focus:border-red-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="form-field"
             />
           </label>
 
@@ -182,7 +154,7 @@ const Upload = () => {
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Enter video description"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-800 outline-none focus:border-red-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="form-field"
             />
           </label>
         </div>
@@ -212,7 +184,7 @@ const Upload = () => {
         <button
           type="submit"
           disabled={!canSubmit || submitting}
-          className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-500 dark:hover:bg-blue-500"
+          className="primary-button"
         >
           {submitting ? "Uploading..." : "Upload"}
         </button>
@@ -230,13 +202,10 @@ function DropzoneCard({ title, subtitle, file, dropzone }) {
   return (
     <div
       {...getRootProps()}
-      className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${
-        isDragActive
-          ? "border-red-500 bg-red-50 dark:bg-red-900/20"
-          : "border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/70"
-      }`}
+      className={isDragActive ? "upload-dropzone is-active" : "upload-dropzone"}
     >
-      <input {...getInputProps()} />
+      <input {...getInputProps({ "aria-label": title })} />
+      <FiUploadCloud aria-hidden="true" />
       <p className="font-semibold text-slate-700 dark:text-slate-100">{title}</p>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
       <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">{file?.name || "Drag & drop or click to select"}</p>

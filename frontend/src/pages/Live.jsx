@@ -52,7 +52,7 @@ function toLiveStream(video, index, maxViews) {
 
 function LiveCardSkeleton() {
   return (
-    <div className="animate-pulse rounded-xl border-2 border-red-200 bg-white/90 p-2.5 shadow-[0_8px_24px_rgba(220,38,38,0.06)] dark:border-slate-800 dark:bg-black/60 dark:shadow-none">
+    <div className="panel animate-pulse rounded-xl p-2.5">
       <div className="h-28 rounded-lg bg-slate-200 dark:bg-slate-800" />
       <div className="mt-2 h-3 w-4/5 rounded bg-slate-200 dark:bg-slate-800" />
       <div className="mt-2 h-3 w-2/5 rounded bg-slate-200 dark:bg-slate-800" />
@@ -182,12 +182,11 @@ export default function Live() {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border-2 border-red-200 bg-white/95 p-4 shadow-[0_8px_32px_rgba(220,38,38,0.08)] dark:border-slate-800 dark:bg-black/60 dark:shadow-none">
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Live Center</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Bilibili-style live streaming hub with categories, stream cards, and events.</p>
-      </section>
+      <header className="page-heading">
+        <h1>Live</h1>
+      </header>
 
-      <section className="overflow-hidden rounded-2xl border-2 border-red-200 bg-white/95 dark:border-slate-800 dark:bg-black/60">
+      <section className="panel overflow-hidden">
         {loading ? (
           <div className="animate-pulse p-4">
             <div className="h-44 rounded-xl bg-slate-200 dark:bg-slate-800 sm:h-56" />
@@ -265,7 +264,7 @@ export default function Live() {
           ))}
         </section>
       ) : filteredStreams.length === 0 ? (
-        <div className="rounded-xl border-2 border-red-200 bg-white/95 px-4 py-5 text-sm text-slate-600 dark:border-slate-800 dark:bg-black/60 dark:text-slate-400">
+        <div className="panel rounded-xl px-4 py-5 text-sm text-slate-600 dark:text-slate-400">
           No streams available for this filter.
         </div>
       ) : (
@@ -274,7 +273,7 @@ export default function Live() {
             const viewerCount = stream.baseViewers + (viewerDelta[stream._id] || 0);
 
             return (
-              <article key={stream._id} className="group overflow-hidden rounded-xl border-2 border-red-200 bg-white/95 shadow-[0_8px_32px_rgba(220,38,38,0.08)] backdrop-blur transition hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(220,38,38,0.12)] dark:border-slate-800 dark:bg-black/60 dark:shadow-none dark:hover:bg-black/70 dark:hover:border-red-700">
+              <article key={stream._id} className="panel group overflow-hidden rounded-xl backdrop-blur transition hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(220,38,38,0.12)] dark:hover:bg-black/70 dark:hover:border-red-700">
                 <Link to={`/live/${stream._id}`} className="relative block overflow-hidden bg-slate-100 dark:bg-slate-800">
                   <img src={stream.thumbnail} alt={stream.title} className="h-36 w-full object-cover transition duration-300 group-hover:scale-[1.02]" />
 

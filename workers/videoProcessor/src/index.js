@@ -72,6 +72,7 @@ const videoWorker = new Worker("video-processing", async (job) => {
     }));
 
     const command = new RunTaskCommand({
+        clientToken: String(job.id),
         cluster: process.env.ECS_CLUSTER_NAME,
         taskDefinition: process.env.ECS_TASK_DEFINITION,
         launchType: "FARGATE",

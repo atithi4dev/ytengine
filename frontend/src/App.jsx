@@ -1,4 +1,4 @@
-import React from "react";
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 // ====== Layouts ======
@@ -10,10 +10,10 @@ import Register from "./pages/auth/Register";
 
 // ====== Pages (core) ======
 import Home from "./pages/Home";
-import Watch from "./pages/Watch";
+
 import Upload from "./pages/Upload";
 import Channel from "./pages/Channel";
-import Dashboard from "./pages/Dashboard";
+
 import Playlists from "./pages/Playlists";
 import WatchHistory from "./pages/WatchHistory";
 import BiliPlaceholder from "./pages/BiliPlaceholder";
@@ -23,6 +23,10 @@ import Live from "./pages/Live";
 
 // ====== Utils ======
 import ProtectedRoute from "./routes/ProtectedRoute";
+import LoadingState from "./components/LoadingState";
+
+const Watch = lazy(() => import("./pages/Watch"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
 
 function App() {
   return (
@@ -33,11 +37,11 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<MainLayout />}>
           <Route path="/" element={<Home />} />
-          <Route path="/watch/:videoId" element={<Watch />} />
-          <Route path="/live/:videoId" element={<Watch />} />
+          <Route path="/watch/:videoId" element={<Suspense fallback={<LoadingState variant="watch" />}><Watch /></Suspense>} />
+          <Route path="/live/:videoId" element={<Suspense fallback={<LoadingState variant="watch" />}><Watch /></Suspense>} />
           <Route path="/upload" element={<Upload />} />
           <Route path="/channel/:username" element={<Channel />} />
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dashboard" element={<Suspense fallback={<LoadingState variant="dashboard" />}><Dashboard /></Suspense>} />
           <Route path="/playlists" element={<Playlists />} />
           <Route path="/watch-history" element={<WatchHistory />} />
           <Route path="/profile" element={<Profile />} />

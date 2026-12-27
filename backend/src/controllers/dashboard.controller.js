@@ -6,6 +6,7 @@ import { ApiError } from "../utils/api-utils/ApiError.js";
 import { ApiResponse } from "../utils/api-utils/ApiResponse.js";
 import { asyncHandler } from "../utils/api-utils/asyncHandler.js";
 import { isValidObjectId } from "mongoose";
+import { attachCdnUrls } from "../config/s3.js";
 
 const getChannelStats = asyncHandler(async (req, res) => {
   const { channelId } = req.params;
@@ -19,6 +20,7 @@ const getChannelStats = asyncHandler(async (req, res) => {
   const totalVideos = await Video.countDocuments({
     owner: new mongoose.Types.ObjectId(channelId),
     isPublished: true,
+    encodingStatus: "ready",
   });
 
   const totalSubscribers = await Subscription.countDocuments({
@@ -28,6 +30,7 @@ const getChannelStats = asyncHandler(async (req, res) => {
   let videos = await Video.find({
     owner: new mongoose.Types.ObjectId(channelId),
     isPublished: true,
+    encodingStatus: "ready",
   })
     .sort({ views: -1 })
     .lean();
@@ -40,7 +43,7 @@ const getChannelStats = asyncHandler(async (req, res) => {
 
   const totalViews = videos.reduce((acc, curr) => acc + (curr.views || 0), 0);
 
-  const topTwentyVideos = videos.slice(0, 20);
+  const topTwentyVideos = attachCdnUrls(videos.slice(0, 20), ["thumbnail"]);
 
   res
     .status(200)
@@ -86,6 +89,7 @@ const getChannelVideos = asyncHandler(async (req, res) => {
 
   let matchStage = {
     isPublished: true,
+    encodingStatus: "ready",
   };
   if (channelId) {
     matchStage.owner = new mongoose.Types.ObjectId(channelId);
@@ -160,11 +164,13 @@ const getChannelVideos = asyncHandler(async (req, res) => {
 
   const aggregate = Video.aggregate(pipeline);
   const result = await Video.aggregatePaginate(aggregate, options);
-  if (page > result.totalPages) {
+  if (page > Math.max(1, result.totalPages)) {
     return res
       .status(400)
       .json(new ApiResponse(400, null, "Requested page exceeds total pages."));
   }
+
+  result.docs = attachCdnUrls(result.docs, ["thumbnail"]);
 
   res
     .status(200)
@@ -203,13 +209,14 @@ const getTopVideosByTimeframes = asyncHandler(async (req, res) => {
     const videos = await Video.find({
       owner: new mongoose.Types.ObjectId(channelId),
       isPublished: true,
+      encodingStatus: "ready",
       createdAt: { $gte: timeframe.date },
     })
       .sort({ views: -1 })
       .limit(5)
       .lean();
 
-    results[timeframe.label] = videos;
+    results[timeframe.label] = attachCdnUrls(videos, ["thumbnail"]);
   }
 
   return res.status(200).json(

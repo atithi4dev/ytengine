@@ -55,8 +55,8 @@ const Channel = () => {
 
   return (
     <div className="space-y-6">
-      <div className="overflow-hidden rounded-2xl border-2 border-red-200 bg-white/95 shadow-[0_8px_32px_rgba(220,38,38,0.08)] dark:border-slate-800 dark:bg-black/60 dark:shadow-none">
-        <div className="h-36 bg-slate-200">
+      <div className="panel overflow-hidden">
+        <div className="channel-cover">
           {channel.coverImage && <img src={channel.coverImage} alt="cover" className="h-full w-full object-cover" />}
         </div>
 
@@ -64,7 +64,7 @@ const Channel = () => {
           <div className="flex items-center gap-3">
             <UserAvatar src={channel.avatar} name={channel.fullName} size="lg" />
             <div>
-              <h1 className="text-xl font-bold text-slate-800">{channel.fullName}</h1>
+              <h1 className="text-2xl font-bold">{channel.fullName}</h1>
               <p className="text-sm text-slate-500">@{channel.userName}</p>
               <p className="text-xs text-slate-400 mt-1">{channel.subscribersCount || 0} followers</p>
             </div>
@@ -84,11 +84,11 @@ const Channel = () => {
       </div>
 
       <section>
-        <h2 className="mb-4 text-lg font-semibold text-slate-800">Videos</h2>
+        <h2 className="section-heading text-xl font-bold">Videos</h2>
         {videos.length === 0 ? (
           <EmptyState title="No videos yet" subtitle="This channel has no published videos." />
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+          <div className="video-grid">
             {videos.map((video) => (
               <VideoCard key={video._id} video={video} />
             ))}

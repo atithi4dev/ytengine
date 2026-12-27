@@ -341,9 +341,6 @@ export default function Watch() {
         >
           <VideoPlayer
             video={video}
-            onTimeUpdate={(time) => {
-              // Handle time update if needed
-            }}
             className="w-full"
           />
 
@@ -399,7 +396,7 @@ export default function Watch() {
           )}
         </div>
 
-        <div className="rounded-xl border-2 border-red-200 bg-white/95 px-3 py-2 text-xs text-red-600 dark:border-slate-800 dark:bg-black/60 dark:text-red-400 font-medium">
+        <div className="panel rounded-xl px-3 py-2 text-xs text-red-600 dark:text-red-400 font-medium">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded bg-slate-100 px-2 py-1 dark:bg-slate-800">Space: Play/Pause</span>
             <span className="rounded bg-slate-100 px-2 py-1 dark:bg-slate-800">←/→: Seek 5s</span>
@@ -437,7 +434,7 @@ export default function Watch() {
         )}
 
         {/* Video Info & Actions */}
-        <div className="space-y-4 rounded-2xl border-2 border-red-200 bg-white/95 p-6 shadow-[0_8px_32px_rgba(220,38,38,0.08)] dark:border-slate-800 dark:bg-black/60 dark:shadow-none">
+        <div className="panel space-y-4 p-6">
           {/* Title & Metadata */}
           <div>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-2">{video.title}</h1>
@@ -505,7 +502,7 @@ export default function Watch() {
         </div>
 
         {!isLiveMode && (
-        <section className="space-y-4 rounded-2xl border-2 border-red-200 bg-white/95 p-6 shadow-[0_8px_32px_rgba(220,38,38,0.08)] dark:border-slate-800 dark:bg-black/60 dark:shadow-none">
+        <section className="panel space-y-4 p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">Comments</h2>
             <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-semibold text-red-700 dark:bg-red-950/30 dark:text-red-400">{comments.length}</span>
@@ -648,7 +645,7 @@ export default function Watch() {
         )}
 
         {!isLiveMode && (
-        <div className="rounded-xl border-2 border-red-200 bg-white/95 p-3 dark:border-slate-800 dark:bg-black/60">
+        <div className="panel rounded-xl p-3">
           <h3 className="font-bold text-slate-900 dark:text-slate-100 mb-3">Video Categories</h3>
           <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-200">
             {["Popular", "Latest Uploads", "Trending Now", "Top Rated"].map((item) => (
@@ -667,7 +664,7 @@ export default function Watch() {
               <Link
                 key={item._id}
                 to={`/live/${item._id}`}
-                className="group flex gap-2.5 rounded-xl border-2 border-red-200 bg-white/95 p-2.5 shadow-[0_8px_32px_rgba(220,38,38,0.08)] transition hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(220,38,38,0.12)] dark:border-slate-800 dark:bg-black/60 dark:shadow-none dark:hover:border-red-700"
+                className="panel group flex gap-2.5 rounded-xl p-2.5 transition hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(220,38,38,0.12)] dark:hover:border-red-700"
               >
                 <img src={item.thumbnail} alt={item.title} className="h-20 w-32 rounded-lg object-cover sm:h-24 sm:w-40" />
                 <div className="min-w-0">

@@ -12,7 +12,7 @@ export const AuthProvider = ({ children }) => {
       try {
         const res = await getCurrentUser();
         setUser(res.data.data);
-      } catch (err) {
+      } catch {
         setUser(null);
       } finally {
         setLoading(false);

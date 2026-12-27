@@ -6,7 +6,8 @@ export default {
   ],
   theme: {
     extend: {
-        animation: {
+      screens: { md: "840px" },
+      animation: {
         'fade-in': 'fadeIn 0.5s ease-in-out',
       },
       keyframes: {
@@ -16,9 +17,6 @@ export default {
         },
       },
     },
-    screens: {
-      md:'840px'
-    }
   },
   plugins: [],
 }

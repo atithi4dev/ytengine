@@ -27,6 +27,17 @@ export const uploadFilesToS3 = async (outputDirPath, videoId) => {
         console.log("Uploading files to S3...");
         const files = readDirectoryRecursive(outputDirPath);
 
+        // Upload master.m3u8 last. The backend checks for it before marking the video ready.
+        const masterPath = path.join("hls", "master.m3u8");
+        const masterIndex = files.indexOf(masterPath);
+
+        if (masterIndex === -1) {
+            throw new Error("Missing master playlist");
+        }
+
+        files.splice(masterIndex, 1);
+        files.push(masterPath);
+
         for (const file of files) {
             const filePath = path.join(outputDirPath, file);
 

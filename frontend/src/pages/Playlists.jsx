@@ -42,7 +42,7 @@ export default function Playlists() {
           const details = await getPlaylistById(allPlaylists[0]._id);
           setSelectedPlaylist(details?.data?.data || null);
         }
-      } catch (err) {
+      } catch {
         setError("Failed to load playlists");
       } finally {
         setLoading(false);
@@ -68,7 +68,7 @@ export default function Playlists() {
       await refreshSelected(created._id);
       setName("");
       setDescription("");
-    } catch (err) {
+    } catch {
       console.error("Create playlist failed");
     }
   };
@@ -78,7 +78,7 @@ export default function Playlists() {
       await deletePlaylist(id);
       setPlaylists((prev) => prev.filter((p) => p._id !== id));
       if (selectedPlaylist?._id === id) setSelectedPlaylist(null);
-    } catch (err) {
+    } catch {
       console.error("Delete failed");
     }
   };
@@ -99,58 +99,53 @@ export default function Playlists() {
   if (error) return <EmptyState title="Unable to load playlists" subtitle={error} />;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-      <section className="space-y-4 rounded-2xl border-2 border-red-200 bg-white/95 p-5 shadow-[0_8px_32px_rgba(220,38,38,0.08)] dark:border-slate-800 dark:bg-black/60 dark:shadow-none">
-        <h1 className="text-lg font-bold text-red-700 dark:text-red-400">My Playlists</h1>
+    <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <header className="page-heading lg:col-span-2"><h1>Playlists</h1></header>
+      <section className="panel space-y-4 p-5">
+        <h2 className="text-lg font-bold">New playlist</h2>
         <form onSubmit={handleCreate} className="space-y-2">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Playlist name"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            aria-label="Playlist name"
+            className="form-field"
           />
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Description"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            aria-label="Description"
+            className="form-field"
             rows={3}
           />
-          <button className="rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white">Create Playlist</button>
+          <button className="primary-button">Create playlist</button>
         </form>
 
         <div className="space-y-2">
           {playlists.map((playlist) => (
-            <button
-              key={playlist._id}
-              onClick={() => refreshSelected(playlist._id)}
-              className="flex w-full items-center justify-between rounded-lg border-2 border-red-100 bg-red-50 p-3 text-left hover:bg-red-100 dark:border-slate-800 dark:bg-black/50 dark:hover:bg-black/60"
-            >
-              <div>
-                <p className="text-sm font-semibold text-slate-700">{playlist.name}</p>
-                <p className="text-xs text-slate-500">{playlist.description}</p>
-              </div>
-              <span
-                onClick={(event) => {
-                  event.stopPropagation();
-                  handleDelete(playlist._id);
-                }}
-                className="text-xs text-red-500"
-              >
+            <div key={playlist._id} className="playlist-row">
+              <button type="button" aria-pressed={selectedPlaylist?._id === playlist._id}
+                onClick={() => refreshSelected(playlist._id)}>
+                <span>{playlist.name}</span>
+                {playlist.description && <small>{playlist.description}</small>}
+              </button>
+              <button type="button" className="playlist-delete"
+                aria-label={`Delete ${playlist.name}`} onClick={() => handleDelete(playlist._id)}>
                 Delete
-              </span>
-            </button>
+              </button>
+            </div>
           ))}
         </div>
       </section>
 
-      <section className="space-y-4 rounded-2xl border-2 border-red-200 bg-white/95 p-5 shadow-[0_8px_32px_rgba(220,38,38,0.08)] dark:border-slate-800 dark:bg-black/60 dark:shadow-none">
+      <section className="panel space-y-4 p-5">
         {!selectedPlaylist ? (
           <EmptyState title="Select a playlist" subtitle="Create or choose a playlist to manage videos." />
         ) : (
           <>
             <div>
-              <h2 className="text-lg font-bold text-red-700 dark:text-red-400">{selectedPlaylist.name}</h2>
+              <h2 className="text-lg font-bold">{selectedPlaylist.name}</h2>
               <p className="text-sm text-slate-500">{selectedPlaylist.description}</p>
             </div>
 
